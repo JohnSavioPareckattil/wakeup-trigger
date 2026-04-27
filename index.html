@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WakeUp" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <title>WakeUp</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0a0a0a;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 56px 24px 12px;
+    }
+    header h1 { font-size: 18px; letter-spacing: 1px; font-weight: 700; }
+    #settings-btn {
+      background: none; border: none; font-size: 24px; cursor: pointer; padding: 8px;
+    }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 32px;
+      gap: 32px;
+    }
+
+    /* Status pill */
+    #status-pill {
+      background: #22543d;
+      border-radius: 20px;
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #68d391;
+      display: none;
+      text-align: center;
+    }
+    #status-pill.visible { display: block; }
+
+    /* Big button */
+    #trigger-btn {
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      border: none;
+      background: #c53030;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 0 48px rgba(229, 62, 62, 0.6);
+      transition: transform 0.12s, opacity 0.12s, background 0.3s, box-shadow 0.3s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #trigger-btn:active { transform: scale(0.96); }
+    #trigger-btn.sent { background: #276749; box-shadow: 0 0 48px rgba(72, 187, 120, 0.5); }
+    #trigger-btn.busy { opacity: 0.6; pointer-events: none; }
+
+    #btn-emoji { font-size: 64px; line-height: 1; }
+    #btn-label { font-size: 22px; font-weight: 700; color: #fff; }
+    #btn-sub   { font-size: 14px; color: rgba(255,255,255,0.7); }
+
+    /* Spinner */
+    .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Cancel button */
+    #cancel-btn {
+      display: none;
+      background: none;
+      border: 2px solid #e53e3e;
+      color: #e53e3e;
+      font-size: 17px;
+      font-weight: 700;
+      padding: 14px 40px;
+      border-radius: 30px;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #cancel-btn.visible { display: block; }
+
+    /* Error box */
+    #error-box {
+      display: none;
+      background: #2d1515;
+      border-radius: 12px;
+      padding: 16px 20px;
+      text-align: center;
+      max-width: 320px;
+    }
+    #error-box.visible { display: block; }
+    #error-msg  { color: #fc8181; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    #error-hint { color: #777; font-size: 13px; }
+
+    /* ── Settings panel ── */
+    #settings-panel {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #0a0a0a;
+      z-index: 100;
+      flex-direction: column;
+      padding: 56px 24px 40px;
+      gap: 24px;
+      overflow-y: auto;
+    }
+    #settings-panel.visible { display: flex; }
+
+    .settings-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 8px;
+    }
+    #back-btn {
+      background: none; border: none; color: #e53e3e;
+      font-size: 16px; font-weight: 600; cursor: pointer; padding: 4px 0;
+    }
+    .settings-title { font-size: 26px; font-weight: 700; }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .field input {
+      width: 100%;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 16px;
+      color: #fff;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    .field input:focus { border-color: #666; }
+
+    #test-btn, #save-btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #test-btn { background: #2d3748; color: #fff; }
+    #save-btn { background: #276749; color: #fff; font-size: 18px; }
+    #test-result { text-align: center; font-size: 15px; color: #ccc; min-height: 22px; }
+  </style>
+</head>
+<body>
+
+<!-- ── Main screen ── -->
+<header>
+  <h1>WakeUp</h1>
+  <button id="settings-btn" aria-label="Settings">⚙️</button>
+</header>
+
+<main>
+  <div id="status-pill"></div>
+
+  <button id="trigger-btn" aria-label="Send emergency alert">
+    <span id="btn-emoji">🚨</span>
+    <span id="btn-label">Wake Up</span>
+    <span id="btn-sub">Tap to send emergency alert</span>
+  </button>
+
+  <button id="cancel-btn">Cancel Alarm</button>
+  <div id="error-box">
+    <div id="error-msg"></div>
+    <div id="error-hint">Check Settings — URL or token may be wrong.</div>
+  </div>
+</main>
+
+<!-- ── Settings panel ── -->
+<div id="settings-panel" role="dialog" aria-label="Settings">
+  <div class="settings-header">
+    <button id="back-btn">← Back</button>
+    <span class="settings-title">Settings</span>
+  </div>
+
+  <div class="field">
+    <label for="url-input">Backend URL</label>
+    <input id="url-input" type="url" placeholder="https://your-app.railway.app"
+           autocapitalize="none" autocorrect="off" spellcheck="false" />
+  </div>
+
+  <div class="field">
+    <label for="token-input">Wake Token</label>
+    <input id="token-input" type="password" placeholder="your-secret-token"
+           autocapitalize="none" autocorrect="off" spellcheck="false" />
+  </div>
+
+  <button id="test-btn">Test Connection</button>
+  <div id="test-result"></div>
+  <button id="save-btn">Save Settings</button>
+</div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────────────
+  const STORAGE_URL   = 'wakeup_backend_url';
+  const STORAGE_TOKEN = 'wakeup_wake_token';
+
+  let backendUrl = localStorage.getItem(STORAGE_URL)  || '';
+  let wakeToken  = localStorage.getItem(STORAGE_TOKEN) || '';
+
+  // ── Elements ─────────────────────────────────────────────────────────────────
+  const triggerBtn   = document.getElementById('trigger-btn');
+  const btnEmoji     = document.getElementById('btn-emoji');
+  const btnLabel     = document.getElementById('btn-label');
+  const btnSub       = document.getElementById('btn-sub');
+  const cancelBtn    = document.getElementById('cancel-btn');
+  const statusPill   = document.getElementById('status-pill');
+  const errorBox     = document.getElementById('error-box');
+  const errorMsg     = document.getElementById('error-msg');
+  const settingsBtn  = document.getElementById('settings-btn');
+  const settingsPanel= document.getElementById('settings-panel');
+  const backBtn      = document.getElementById('back-btn');
+  const urlInput     = document.getElementById('url-input');
+  const tokenInput   = document.getElementById('token-input');
+  const testBtn      = document.getElementById('test-btn');
+  const testResult   = document.getElementById('test-result');
+  const saveBtn      = document.getElementById('save-btn');
+
+  // ── State ────────────────────────────────────────────────────────────────────
+  let state = 'idle'; // idle | sending | sent | cancelling
+
+  // ── API helpers ──────────────────────────────────────────────────────────────
+  function apiUrl(path) {
+    return (backendUrl || '').replace(/\/$/, '') + path;
+  }
+
+  async function apiFetch(path, method = 'GET', body = null) {
+    if (!backendUrl) throw new Error('Backend URL not set. Open Settings.');
+    if (!wakeToken)  throw new Error('Wake token not set. Open Settings.');
+    const opts = {
+      method,
+      headers: { 'Content-Type': 'application/json', 'x-wake-token': wakeToken },
+    };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(apiUrl(path), opts);
+    if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    return res.json();
+  }
+
+  // ── UI helpers ───────────────────────────────────────────────────────────────
+  function setIdle() {
+    state = 'idle';
+    triggerBtn.className = '';
+    btnEmoji.textContent = '🚨';
+    btnLabel.textContent = 'Wake Up';
+    btnSub.style.display = '';
+    btnSub.textContent   = 'Tap to send emergency alert';
+    cancelBtn.classList.remove('visible');
+    statusPill.classList.remove('visible');
+    errorBox.classList.remove('visible');
+    triggerBtn.innerHTML = `
+      <span id="btn-emoji">🚨</span>
+      <span id="btn-label">Wake Up</span>
+      <span id="btn-sub">Tap to send emergency alert</span>`;
+  }
+
+  function setSending() {
+    state = 'sending';
+    triggerBtn.className = 'busy';
+    triggerBtn.innerHTML = '<div class="spinner"></div>';
+  }
+
+  function setSent() {
+    state = 'sent';
+    triggerBtn.className = 'sent';
+    triggerBtn.innerHTML = `
+      <span id="btn-emoji">✅</span>
+      <span id="btn-label">Alert Sent!</span>`;
+    statusPill.textContent = 'Alarm active';
+    statusPill.classList.add('visible');
+    cancelBtn.classList.add('visible');
+    errorBox.classList.remove('visible');
+    // Haptic feedback on iOS
+    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+  }
+
+  function setError(msg) {
+    state = 'idle';
+    triggerBtn.className = '';
+    triggerBtn.innerHTML = `
+      <span id="btn-emoji">🚨</span>
+      <span id="btn-label">Wake Up</span>
+      <span id="btn-sub">Tap to retry</span>`;
+    errorMsg.textContent = '❌ ' + msg;
+    errorBox.classList.add('visible');
+  }
+
+  // ── Trigger ──────────────────────────────────────────────────────────────────
+  triggerBtn.addEventListener('click', async () => {
+    if (state === 'sending' || state === 'cancelling') return;
+    if (state === 'sent') return;
+    setSending();
+    try {
+      await apiFetch('/trigger', 'POST', { triggeredBy: 'sender' });
+      setSent();
+    } catch (err) {
+      setError(err.message);
+    }
+  });
+
+  // ── Cancel ───────────────────────────────────────────────────────────────────
+  cancelBtn.addEventListener('click', async () => {
+    if (state !== 'sent') return;
+    state = 'cancelling';
+    cancelBtn.textContent = 'Cancelling…';
+    cancelBtn.style.opacity = '0.5';
+    try {
+      await apiFetch('/reset', 'POST', { resetBy: 'sender' });
+      setIdle();
+    } catch (err) {
+      cancelBtn.textContent = 'Cancel Alarm';
+      cancelBtn.style.opacity = '1';
+      state = 'sent';
+      alert('Failed to cancel: ' + err.message);
+    }
+  });
+
+  // ── Settings ─────────────────────────────────────────────────────────────────
+  settingsBtn.addEventListener('click', () => {
+    urlInput.value   = backendUrl;
+    tokenInput.value = wakeToken;
+    testResult.textContent = '';
+    settingsPanel.classList.add('visible');
+  });
+
+  backBtn.addEventListener('click', () => {
+    settingsPanel.classList.remove('visible');
+  });
+
+  testBtn.addEventListener('click', async () => {
+    testResult.textContent = 'Testing…';
+    try {
+      const url = urlInput.value.trim().replace(/\/$/, '');
+      const res = await fetch(url + '/health');
+      if (res.ok) {
+        testResult.textContent = '✅ Connected!';
+      } else {
+        testResult.textContent = '❌ Server returned ' + res.status;
+      }
+    } catch (err) {
+      testResult.textContent = '❌ ' + err.message;
+    }
+  });
+
+  saveBtn.addEventListener('click', () => {
+    backendUrl = urlInput.value.trim().replace(/\/$/, '');
+    wakeToken  = tokenInput.value.trim();
+    localStorage.setItem(STORAGE_URL,   backendUrl);
+    localStorage.setItem(STORAGE_TOKEN, wakeToken);
+    settingsPanel.classList.remove('visible');
+  });
+</script>
+</body>
+</html>
